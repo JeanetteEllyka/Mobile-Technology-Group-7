@@ -51,9 +51,9 @@ class ProduksiActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.btnSearch).setOnClickListener { toast("Cari produksi") }
 
-        // + button -> "Tambah Bahan Baku" bottom sheet
+        // + button -> Pesanan Baru page
         findViewById<View>(R.id.fabAdd).setOnClickListener {
-            TambahBahanSheet().show(supportFragmentManager, "tambah_bahan")
+            startActivity(Intent(this, PesananBaruActivity::class.java))
         }
 
         // Bottom navigation (Produksi is the current page)

@@ -593,7 +593,7 @@
             android:layout_gravity="bottom|end"
             android:layout_margin="16dp"
             android:background="@drawable/bg_fab"
-            android:contentDescription="Tambah bahan baku"
+            android:contentDescription="Pesanan baru"
             android:elevation="6dp"
             android:padding="16dp"
             android:src="@drawable/ic_plus" />

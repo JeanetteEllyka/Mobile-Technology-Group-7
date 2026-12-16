@@ -13,9 +13,20 @@ import androidx.core.content.ContextCompat
 
 class StokUpdateActivity : AppCompatActivity() {
 
-    // Sample data for Kain Polyester (replace with real data later)
+    companion object {
+        const val EXTRA_NAME = "name"
+        const val EXTRA_INITIALS = "initials"
+        const val EXTRA_STOCK = "stock"
+        const val EXTRA_UNIT = "unit"
+        const val EXTRA_MIN = "min"
+        const val EXTRA_LOCATION = "location"
+        const val EXTRA_AVATAR_BG = "avatar_bg"
+        const val EXTRA_AVATAR_COLOR = "avatar_color"
+    }
+
     private var stock = 8
-    private val minStock = 20
+    private var minStock = 20
+    private var unit = "m"
     private var amount = 10
     private val step = 1 // how much the - / + buttons change the amount
 
@@ -33,6 +44,25 @@ class StokUpdateActivity : AppCompatActivity() {
         tvAmount = findViewById(R.id.tvAmount)
         tvLowBadge = findViewById(R.id.tvLowBadge)
         etNote = findViewById(R.id.etNote)
+
+        // ---- Show the material that was tapped on the Stok page ----
+        val name = intent.getStringExtra(EXTRA_NAME) ?: "Kain Polyester"
+        val initials = intent.getStringExtra(EXTRA_INITIALS) ?: "KP"
+        val location = intent.getStringExtra(EXTRA_LOCATION) ?: "Gudang A"
+        stock = intent.getIntExtra(EXTRA_STOCK, 8)
+        minStock = intent.getIntExtra(EXTRA_MIN, 20)
+        unit = intent.getStringExtra(EXTRA_UNIT) ?: "m"
+
+        findViewById<TextView>(R.id.tvHeaderSub).text = name
+        findViewById<TextView>(R.id.tvName).text = name
+        findViewById<TextView>(R.id.tvInfo).text = "$location \u00b7 min. $minStock $unit"
+        findViewById<TextView>(R.id.tvUnitLong).text = if (unit == "m") "meter" else unit
+        findViewById<TextView>(R.id.tvUnitShort).text = unit
+        findViewById<TextView>(R.id.tvAvatar).apply {
+            text = initials
+            setBackgroundResource(intent.getIntExtra(EXTRA_AVATAR_BG, R.drawable.bg_soft_orange))
+            setTextColor(intent.getIntExtra(EXTRA_AVATAR_COLOR, Color.parseColor("#D97706")))
+        }
 
         findViewById<ImageView>(R.id.btnBack).setOnClickListener { finish() }
 
@@ -63,7 +93,7 @@ class StokUpdateActivity : AppCompatActivity() {
         // Tambah / Kurangi
         findViewById<Button>(R.id.btnAdd).setOnClickListener {
             stock += amount
-            toast("Stok ditambah $amount m")
+            toast("Stok ditambah $amount $unit")
             etNote.text.clear()
             render()
         }
@@ -72,7 +102,7 @@ class StokUpdateActivity : AppCompatActivity() {
                 toast("Stok tidak cukup")
             } else {
                 stock -= amount
-                toast("Stok dikurangi $amount m")
+                toast("Stok dikurangi $amount $unit")
                 etNote.text.clear()
                 render()
             }

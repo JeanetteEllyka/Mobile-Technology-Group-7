@@ -546,7 +546,7 @@
             android:layout_gravity="bottom|end"
             android:layout_margin="16dp"
             android:background="@drawable/bg_fab"
-            android:contentDescription="Update stok"
+            android:contentDescription="Tambah bahan baku"
             android:elevation="6dp"
             android:padding="16dp"
             android:src="@drawable/ic_plus" />

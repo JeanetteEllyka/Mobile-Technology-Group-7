@@ -64,9 +64,18 @@ class StokActivity : AppCompatActivity() {
         }
         etSearch.doAfterTextChanged { applyFilter() }
 
-        // + button -> Update Stok page
+        // + button -> "Tambah Bahan Baku" bottom sheet
         findViewById<View>(R.id.fabAdd).setOnClickListener {
-            startActivity(Intent(this, StokUpdateActivity::class.java))
+            TambahBahanSheet().show(supportFragmentManager, "tambah_bahan")
+        }
+
+        // Tap a stock card -> Update Stok page for that material
+        for (i in 0 until llItems.childCount) {
+            val item = llItems.getChildAt(i)
+            val name = (item.tag as String).split("|")[0]
+            item.setOnClickListener {
+                bahanList.find { it.name == name }?.let { openUpdate(it) }
+            }
         }
 
         // Bottom navigation (Stok is the current page)
@@ -114,6 +123,39 @@ class StokActivity : AppCompatActivity() {
 
             item.visibility = if (matchesFilter && matchesSearch) View.VISIBLE else View.GONE
         }
+    }
+
+    // Sample data (replace with real data later). Keep names the same as the card tags in the XML.
+    private data class Bahan(
+        val name: String,
+        val initials: String,
+        val stock: Int,
+        val unit: String,
+        val min: Int,
+        val location: String,
+        val avatarBg: Int,
+        val avatarColor: String
+    )
+
+    private val bahanList = listOf(
+        Bahan("Kain Katun 24s", "KK", 120, "m", 30, "Gudang A", R.drawable.bg_chip_purple, "#8B85E3"),
+        Bahan("Kain Polyester", "KP", 8, "m", 20, "Gudang A", R.drawable.bg_soft_orange, "#D97706"),
+        Bahan("Benang Merah", "BM", 0, "pcs", 12, "Rak 3", R.drawable.bg_soft_red, "#DC2626"),
+        Bahan("Kancing 12mm", "KJ", 540, "pcs", 100, "Rak 1", R.drawable.bg_chip_purple, "#8B85E3")
+    )
+
+    private fun openUpdate(b: Bahan) {
+        startActivity(
+            Intent(this, StokUpdateActivity::class.java)
+                .putExtra(StokUpdateActivity.EXTRA_NAME, b.name)
+                .putExtra(StokUpdateActivity.EXTRA_INITIALS, b.initials)
+                .putExtra(StokUpdateActivity.EXTRA_STOCK, b.stock)
+                .putExtra(StokUpdateActivity.EXTRA_UNIT, b.unit)
+                .putExtra(StokUpdateActivity.EXTRA_MIN, b.min)
+                .putExtra(StokUpdateActivity.EXTRA_LOCATION, b.location)
+                .putExtra(StokUpdateActivity.EXTRA_AVATAR_BG, b.avatarBg)
+                .putExtra(StokUpdateActivity.EXTRA_AVATAR_COLOR, android.graphics.Color.parseColor(b.avatarColor))
+        )
     }
 
     private fun toast(message: String) =
