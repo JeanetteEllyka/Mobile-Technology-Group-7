@@ -76,7 +76,12 @@ class StokActivity : AppCompatActivity() {
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             )
         }
-        findViewById<View>(R.id.navProduction).setOnClickListener { toast("Halaman Produksi belum dibuat") }
+        findViewById<View>(R.id.navProduction).setOnClickListener {
+            startActivity(
+                Intent(this, ProduksiActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
+        }
         findViewById<View>(R.id.navFinance).setOnClickListener { toast("Halaman Keuangan belum dibuat") }
     }
 

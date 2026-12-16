@@ -32,7 +32,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.navStock).setOnClickListener {
             startActivity(Intent(this, StokActivity::class.java))
         }
-        findViewById<View>(R.id.navProduction).setOnClickListener { toast("Halaman Produksi belum dibuat") }
+        findViewById<View>(R.id.navProduction).setOnClickListener {
+            startActivity(Intent(this, ProduksiActivity::class.java))
+        }
         findViewById<View>(R.id.navFinance).setOnClickListener { toast("Halaman Keuangan belum dibuat") }
     }
 
