@@ -1,5 +1,6 @@
 package com.example.mts_lec_project
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
@@ -28,7 +29,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tvManage).setOnClickListener { toast("Kelola produksi") }
 
         // Bottom navigation (Beranda is the current page)
-        findViewById<View>(R.id.navStock).setOnClickListener { toast("Halaman Stok belum dibuat") }
+        findViewById<View>(R.id.navStock).setOnClickListener {
+            startActivity(Intent(this, StokActivity::class.java))
+        }
         findViewById<View>(R.id.navProduction).setOnClickListener { toast("Halaman Produksi belum dibuat") }
         findViewById<View>(R.id.navFinance).setOnClickListener { toast("Halaman Keuangan belum dibuat") }
     }
