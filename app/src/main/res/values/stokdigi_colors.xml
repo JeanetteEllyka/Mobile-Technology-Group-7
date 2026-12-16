@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sd_purple">#8B85E3</color>
+    <color name="sd_bg">#F8F9FB</color>
+    <color name="sd_text">#1E293B</color>
+    <color name="sd_muted">#64748B</color>
+    <color name="sd_hint">#94A3B8</color>
+    <color name="sd_border">#E2E8F0</color>
+    <color name="sd_logo_bg">#33FFFFFF</color>
+</resources>
