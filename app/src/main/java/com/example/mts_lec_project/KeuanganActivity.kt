@@ -24,7 +24,9 @@ class KeuanganActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btnMonth).setOnClickListener { toast("Pilih bulan") }
-        findViewById<View>(R.id.tvReport).setOnClickListener { toast("Laporan Laba/Rugi belum dibuat") }
+        findViewById<View>(R.id.tvReport).setOnClickListener {
+            startActivity(Intent(this, LaporanLabaRugiActivity::class.java))
+        }
 
         // + button -> "Tambah Transaksi" bottom sheet
         findViewById<View>(R.id.fabAdd).setOnClickListener {

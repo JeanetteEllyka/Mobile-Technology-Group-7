@@ -52,6 +52,10 @@
             android:name=".KeuanganActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".LaporanLabaRugiActivity"
+            android:exported="false" />
+
 
     </application>
 
