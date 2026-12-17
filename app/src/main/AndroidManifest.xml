@@ -48,6 +48,10 @@
             android:name=".DetailPesananActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".KeuanganActivity"
+            android:exported="false" />
+
 
     </application>
 
