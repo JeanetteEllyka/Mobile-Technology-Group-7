@@ -33,6 +33,16 @@ class ProduksiActivity : AppCompatActivity() {
 
         llItems = findViewById(R.id.llItems)
 
+        // Tap an order card -> Detail Pesanan page (index matches PesananData.list)
+        for (i in 0 until llItems.childCount) {
+            llItems.getChildAt(i).setOnClickListener {
+                startActivity(
+                    Intent(this, DetailPesananActivity::class.java)
+                        .putExtra(DetailPesananActivity.EXTRA_INDEX, i)
+                )
+            }
+        }
+
         // Filter chips
         chips = mapOf(
             "semua" to findViewById<TextView>(R.id.chipAll),
