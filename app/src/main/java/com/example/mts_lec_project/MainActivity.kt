@@ -24,7 +24,9 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        findViewById<View>(R.id.btnBell).setOnClickListener { toast("Notifikasi") }
+        findViewById<View>(R.id.btnBell).setOnClickListener {
+            startActivity(Intent(this, NotifikasiActivity::class.java))
+        }
         findViewById<TextView>(R.id.tvAllAlerts).setOnClickListener { toast("Lihat semua perhatian") }
         findViewById<TextView>(R.id.tvManage).setOnClickListener { toast("Kelola produksi") }
 

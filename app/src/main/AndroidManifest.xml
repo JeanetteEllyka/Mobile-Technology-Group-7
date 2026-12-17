@@ -56,6 +56,9 @@
             android:name=".LaporanLabaRugiActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".NotifikasiActivity"
+            android:exported="false" />
 
     </application>
 
