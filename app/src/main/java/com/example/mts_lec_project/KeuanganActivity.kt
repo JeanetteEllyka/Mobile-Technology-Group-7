@@ -26,8 +26,10 @@ class KeuanganActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnMonth).setOnClickListener { toast("Pilih bulan") }
         findViewById<View>(R.id.tvReport).setOnClickListener { toast("Laporan Laba/Rugi belum dibuat") }
 
-        // + button (no screen in the prototype yet)
-        findViewById<View>(R.id.fabAdd).setOnClickListener { toast("Tambah transaksi belum dibuat") }
+        // + button -> "Tambah Transaksi" bottom sheet
+        findViewById<View>(R.id.fabAdd).setOnClickListener {
+            TambahTransaksiSheet().show(supportFragmentManager, "tambah_transaksi")
+        }
 
         // Bottom navigation (Keuangan is the current page)
         findViewById<View>(R.id.navHome).setOnClickListener { open(MainActivity::class.java) }
