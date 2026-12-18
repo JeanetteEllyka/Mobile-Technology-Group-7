@@ -33,6 +33,16 @@ class ProduksiActivity : AppCompatActivity() {
 
         llItems = findViewById(R.id.llItems)
 
+        // Tap an order card -> Detail Pesanan page (index matches PesananData.list)
+        for (i in 0 until llItems.childCount) {
+            llItems.getChildAt(i).setOnClickListener {
+                startActivity(
+                    Intent(this, DetailPesananActivity::class.java)
+                        .putExtra(DetailPesananActivity.EXTRA_INDEX, i)
+                )
+            }
+        }
+
         // Filter chips
         chips = mapOf(
             "semua" to findViewById<TextView>(R.id.chipAll),
@@ -69,7 +79,12 @@ class ProduksiActivity : AppCompatActivity() {
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             )
         }
-        findViewById<View>(R.id.navFinance).setOnClickListener { toast("Halaman Keuangan belum dibuat") }
+        findViewById<View>(R.id.navFinance).setOnClickListener {
+            startActivity(
+                Intent(this, KeuanganActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
+        }
     }
 
     private fun updateChips() {

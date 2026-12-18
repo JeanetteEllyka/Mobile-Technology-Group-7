@@ -24,7 +24,9 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        findViewById<View>(R.id.btnBell).setOnClickListener { toast("Notifikasi") }
+        findViewById<View>(R.id.btnBell).setOnClickListener {
+            startActivity(Intent(this, NotifikasiActivity::class.java))
+        }
         findViewById<TextView>(R.id.tvAllAlerts).setOnClickListener { toast("Lihat semua perhatian") }
         findViewById<TextView>(R.id.tvManage).setOnClickListener { toast("Kelola produksi") }
 
@@ -35,7 +37,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.navProduction).setOnClickListener {
             startActivity(Intent(this, ProduksiActivity::class.java))
         }
-        findViewById<View>(R.id.navFinance).setOnClickListener { toast("Halaman Keuangan belum dibuat") }
+        findViewById<View>(R.id.navFinance).setOnClickListener {
+            startActivity(Intent(this, KeuanganActivity::class.java))
+        }
     }
 
     private fun toast(message: String) =
