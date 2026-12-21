@@ -1,5 +1,6 @@
 *.iml
 .gradle
+.kotlin/
 /local.properties
 /.idea/caches
 /.idea/libraries
@@ -8,6 +9,10 @@
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
 .DS_Store
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
 /build
 /captures
 .externalNativeBuild

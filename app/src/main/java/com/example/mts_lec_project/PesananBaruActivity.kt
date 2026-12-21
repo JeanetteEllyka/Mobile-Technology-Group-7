@@ -1,97 +1,106 @@
 package com.example.mts_lec_project
 
-import android.app.DatePickerDialog
 import android.os.Bundle
+import android.text.InputType
+import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.text.HtmlCompat
 import androidx.core.widget.doAfterTextChanged
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
+import com.google.firebase.firestore.DocumentSnapshot
 
 class PesananBaruActivity : AppCompatActivity() {
-
-    private val orderNumber = "#PR-0244"   // TODO: generate the next number from your data
-    private val metersPerPiece = 0.8       // 200 pcs -> 160 m, as in the design
-
-    private lateinit var etQty: EditText
-    private lateinit var tvEstimate: TextView
+    private var materials = emptyList<DocumentSnapshot>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_pesanan_baru)
+        val repo = StokDigiRepository(this)
+        findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        val customer = findViewById<EditText>(R.id.etCustomer)
+        val product = findViewById<EditText>(R.id.etProduct)
+        val qty = findViewById<EditText>(R.id.etQty)
+        val price = findViewById<EditText>(R.id.etPrice)
+        val deadline = findViewById<EditText>(R.id.etDeadline)
+        val note = findViewById<EditText>(R.id.etNote)
+        val estimate = findViewById<TextView>(R.id.tvEstimate)
+        val create = findViewById<Button>(R.id.btnCreate)
+        create.text = "Buat Pesanan"
+        pickDate(deadline)
 
-        val etCustomer = findViewById<EditText>(R.id.etCustomer)
-        val etProduct = findViewById<EditText>(R.id.etProduct)
-        val etPrice = findViewById<EditText>(R.id.etPrice)
-        val etDeadline = findViewById<EditText>(R.id.etDeadline)
-        val etNote = findViewById<EditText>(R.id.etNote)
-        etQty = findViewById(R.id.etQty)
-        tvEstimate = findViewById(R.id.tvEstimate)
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val parent = create.parent as LinearLayout
+        parent.addView(controls, parent.indexOfChild(estimate.parent as View))
+        val material = spinner(controls, listOf("Pilih bahan dari stok"))
+        val needed = formField(controls, "Kebutuhan bahan total", InputType.TYPE_CLASS_NUMBER)
+        val payment = spinner(controls, listOf("Bayar penuh", "Down payment (DP)"))
+        val paid = formField(controls, "Nominal diterima sekarang (Rp)", InputType.TYPE_CLASS_NUMBER)
+        val phone = formField(controls, "WhatsApp pelanggan", InputType.TYPE_CLASS_PHONE)
+        val email = formField(controls, "Email pelanggan",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        val channel = spinner(controls, listOf("Kanal default usaha", "WhatsApp", "Email", "WhatsApp dan Email", "Tanpa pesan"))
 
-        findViewById<ImageView>(R.id.btnBack).setOnClickListener { finish() }
-
-        // Deadline: tap to pick a date
-        val calendar = Calendar.getInstance()
-        val dateFormat = SimpleDateFormat("d MMMM yyyy", Locale("id", "ID"))
-        etDeadline.setOnClickListener {
-            DatePickerDialog(
-                this,
-                { _, year, month, day ->
-                    calendar.set(year, month, day)
-                    etDeadline.setText(dateFormat.format(calendar.time))
-                },
-                calendar.get(Calendar.YEAR),
-                calendar.get(Calendar.MONTH),
-                calendar.get(Calendar.DAY_OF_MONTH)
-            ).show()
+        fun showEstimate() {
+            val stock = materials.getOrNull(material.selectedItemPosition - 1)
+            val amount = needed.text.toString().toLongOrNull()
+            estimate.text = if (stock == null || amount == null) "Pilih bahan dan masukkan kebutuhan untuk cek stok."
+            else "Kebutuhan: $amount ${stock.getString("unit")}. Stok: ${stock.getLong("stock") ?: 0}."
+        }
+        material.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                showEstimate()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+        }
+        needed.doAfterTextChanged { showEstimate() }
+        showEstimate()
+        repo.listen("items", this) { records ->
+            val previous = materials.getOrNull(material.selectedItemPosition - 1)?.id
+            materials = records.filter { it.getBoolean("archived") != true }.sortedBy { it.getString("name").orEmpty() }
+            material.adapter = adapter(listOf("Pilih bahan dari stok") + materials.map { it.getString("name").orEmpty() })
+            material.setSelection(materials.indexOfFirst { it.id == previous } + 1)
+            showEstimate()
         }
 
-        // Update the material estimate while typing the quantity
-        etQty.doAfterTextChanged { updateEstimate() }
-        updateEstimate()
-
-        findViewById<Button>(R.id.btnCreate).setOnClickListener {
-            val customer = etCustomer.text.toString().trim()
-            val product = etProduct.text.toString().trim()
-            val qty = etQty.text.toString().trim()
-            val price = etPrice.text.toString().trim()
-            val deadline = etDeadline.text.toString().trim()
-            val note = etNote.text.toString().trim() // optional
-
-            if (customer.isEmpty() || product.isEmpty() || qty.isEmpty() ||
-                price.isEmpty() || deadline.isEmpty()
-            ) {
-                Toast.makeText(this, "Lengkapi data pesanan terlebih dahulu", Toast.LENGTH_SHORT).show()
-            } else {
-                // TODO: save the order (database / API) here
-                Toast.makeText(this, "Pesanan $orderNumber dibuat", Toast.LENGTH_SHORT).show()
+        create.setOnClickListener {
+            val chosen = materials.getOrNull(material.selectedItemPosition - 1)
+            if (chosen == null) {
+                estimate.text = "Pilih bahan dari stok terlebih dahulu."
+                return@setOnClickListener
+            }
+            val channels = when (channel.selectedItemPosition) {
+                1 -> listOf("whatsapp")
+                2 -> listOf("email")
+                3 -> listOf("whatsapp", "email")
+                4 -> emptyList<String>()
+                else -> null
+            }
+            val fields = mapOf(
+                "customer" to customer.text.toString(), "name" to product.text.toString(),
+                "quantity" to qty.text.toString().toLongOrNull(), "unitPrice" to price.text.toString().toLongOrNull(),
+                "materialId" to chosen.id, "materialQuantity" to needed.text.toString().toLongOrNull(),
+                "paymentMode" to if (payment.selectedItemPosition == 1) "deposit" else "full",
+                "paid" to (paid.text.toString().toLongOrNull() ?: 0L),
+                "deadline" to deadline.text.toString(), "note" to note.text.toString(),
+                "phone" to phone.text.toString(), "email" to email.text.toString(), "channels" to channels,
+            )
+            repo.submit(this, "createOrder", fields, create) { id ->
+                openScreen(DetailPesananActivity::class.java, id)
                 finish()
             }
         }
     }
 
-    private fun updateEstimate() {
-        val qty = etQty.text.toString().toIntOrNull() ?: 0
-        if (qty <= 0) {
-            tvEstimate.text = HtmlCompat.fromHtml(
-                "<b>Estimasi bahan:</b> isi jumlah pesanan untuk melihat perkiraan kebutuhan kain.",
-                HtmlCompat.FROM_HTML_MODE_COMPACT
-            )
-            return
-        }
-        val meters = qty * metersPerPiece
-        val metersText = if (meters % 1.0 == 0.0) meters.toInt().toString() else "%.1f".format(meters)
-        // TODO: replace the stock sentence with a real check against your stock data
-        tvEstimate.text = HtmlCompat.fromHtml(
-            "<b>Estimasi bahan:</b> $qty pcs \u00b1 $metersText m kain. " +
-                    "Stok Kain Katun cukup \u2713 \u00b7 Benang Merah kurang, segera restock.",
-            HtmlCompat.FROM_HTML_MODE_COMPACT
-        )
+    private fun adapter(entries: List<String>) =
+        ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, entries)
+
+    private fun spinner(parent: LinearLayout, entries: List<String>) = Spinner(this).also {
+        it.adapter = adapter(entries)
+        it.minimumHeight = (48 * resources.displayMetrics.density).toInt()
+        parent.addView(it, LinearLayout.LayoutParams(-1, -2))
     }
 }

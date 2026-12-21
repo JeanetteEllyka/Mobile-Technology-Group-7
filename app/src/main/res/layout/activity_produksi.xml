@@ -50,7 +50,8 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="12 pesanan berjalan minggu ini"
+                            android:id="@+id/orderCount"
+                            android:text="0 pesanan berjalan"
                             android:textColor="#E6FFFFFF"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -461,6 +462,7 @@
                     android:textStyle="bold" />
 
                 <LinearLayout
+                    android:id="@+id/orderStageSummary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="16dp"
