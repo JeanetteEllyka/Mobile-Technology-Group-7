@@ -1,113 +1,98 @@
 package com.example.mts_lec_project
 
-import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
+import android.text.InputType
 import android.view.View
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import com.google.firebase.firestore.DocumentSnapshot
+
+internal val orderStages = linkedMapOf(
+    "pending" to "Menunggu Diproses", "preparation" to "Bahan Disiapkan",
+    "production" to "Sedang Diproduksi", "ready" to "Siap Diambil / Dikirim",
+    "completed" to "Selesai",
+)
 
 class ProduksiActivity : AppCompatActivity() {
-
-    private lateinit var llItems: LinearLayout
+    private var orders = emptyList<DocumentSnapshot>()
+    private var selected = ""
+    private var query = ""
+    private lateinit var list: LinearLayout
     private lateinit var chips: Map<String, TextView>
-    private var filter = "semua"
+    private lateinit var progressSummary: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_produksi)
-
-        // Keep the bottom bar above the phone's navigation bar / gesture area
-        val bottomNav = findViewById<View>(R.id.bottomNav)
-        val basePadding = bottomNav.paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(bottomNav) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, basePadding + bars.bottom)
-            insets
+        insetNavigation()
+        list = findViewById(R.id.llItems)
+        progressSummary = findViewById<LinearLayout>(R.id.orderStageSummary).apply {
+            orientation = LinearLayout.VERTICAL
         }
-
-        llItems = findViewById(R.id.llItems)
-
-        // Tap an order card -> Detail Pesanan page (index matches PesananData.list)
-        for (i in 0 until llItems.childCount) {
-            llItems.getChildAt(i).setOnClickListener {
-                startActivity(
-                    Intent(this, DetailPesananActivity::class.java)
-                        .putExtra(DetailPesananActivity.EXTRA_INDEX, i)
-                )
-            }
+        val done = findViewById<TextView>(R.id.chipDone)
+        val ready = TextView(this).apply {
+            setPadding(done.paddingLeft, done.paddingTop, done.paddingRight, done.paddingBottom)
+            textSize = 12f
         }
-
-        // Filter chips
-        chips = mapOf(
-            "semua" to findViewById<TextView>(R.id.chipAll),
-            "pending" to findViewById<TextView>(R.id.chipPending),
-            "persiapan" to findViewById<TextView>(R.id.chipPrep),
-            "pengerjaan" to findViewById<TextView>(R.id.chipProgress),
-            "selesai" to findViewById<TextView>(R.id.chipDone)
+        val chipRow = done.parent as LinearLayout
+        chipRow.addView(ready, chipRow.indexOfChild(done))
+        chips = linkedMapOf(
+            "" to findViewById(R.id.chipAll), "pending" to findViewById(R.id.chipPending),
+            "preparation" to findViewById(R.id.chipPrep), "production" to findViewById(R.id.chipProgress),
+            "ready" to ready, "completed" to done,
         )
-        chips.forEach { (key, chip) ->
-            chip.setOnClickListener {
-                filter = key
-                updateChips()
-                applyFilter()
+        chips.forEach { (key, chip) -> chip.setOnClickListener { selected = key; render() } }
+        findViewById<View>(R.id.btnSearch).setOnClickListener {
+            val search = EditText(this).apply {
+                inputType = InputType.TYPE_CLASS_TEXT
+                hint = "Nama pelanggan, produk, atau kode"
+                setText(query)
             }
+            AlertDialog.Builder(this).setTitle("Cari pesanan").setView(search)
+                .setNegativeButton("Batal", null)
+                .setNeutralButton("Hapus filter") { _, _ -> query = ""; render() }
+                .setPositiveButton("Cari") { _, _ -> query = search.text.toString().trim(); render() }
+                .show()
         }
-
-        findViewById<View>(R.id.btnSearch).setOnClickListener { toast("Cari produksi") }
-
-        // + button -> Pesanan Baru page
-        findViewById<View>(R.id.fabAdd).setOnClickListener {
-            startActivity(Intent(this, PesananBaruActivity::class.java))
-        }
-
-        // Bottom navigation (Produksi is the current page)
-        findViewById<View>(R.id.navHome).setOnClickListener {
-            startActivity(
-                Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            )
-        }
-        findViewById<View>(R.id.navStock).setOnClickListener {
-            startActivity(
-                Intent(this, StokActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            )
-        }
-        findViewById<View>(R.id.navFinance).setOnClickListener {
-            startActivity(
-                Intent(this, KeuanganActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            )
+        findViewById<View>(R.id.fabAdd).setOnClickListener { openScreen(PesananBaruActivity::class.java) }
+        findViewById<View>(R.id.navHome).setOnClickListener { openScreen(MainActivity::class.java) }
+        findViewById<View>(R.id.navStock).setOnClickListener { openScreen(StokActivity::class.java) }
+        findViewById<View>(R.id.navFinance).setOnClickListener { openScreen(KeuanganActivity::class.java) }
+        render()
+        StokDigiRepository(this).listen("orders", this) {
+            orders = it.sortedByDescending { order -> order.getTimestamp("createdAt") }
+            render()
         }
     }
 
-    private fun updateChips() {
+    private fun render() {
+        val counts = orders.groupingBy { it.getString("stage").orEmpty() }.eachCount()
+        findViewById<TextView>(R.id.orderCount).text = "${orders.size - (counts["completed"] ?: 0)} pesanan berjalan"
         chips.forEach { (key, chip) ->
-            if (key == filter) {
-                chip.setBackgroundResource(R.drawable.bg_chip_selected)
-                chip.setTextColor(Color.WHITE)
-            } else {
-                chip.setBackgroundResource(R.drawable.bg_chip_outline)
-                chip.setTextColor(ContextCompat.getColor(this, R.color.sd_text))
-            }
+            val label = if (key.isEmpty()) "Semua" else orderStages.getValue(key)
+            val count = if (key.isEmpty()) orders.size else counts[key] ?: 0
+            chip.text = "$label ($count)"
+            chip.setBackgroundResource(if (key == selected) R.drawable.bg_chip_selected else R.drawable.bg_chip_outline)
+            chip.setTextColor(getColor(if (key == selected) android.R.color.white else R.color.sd_text))
+        }
+        list.removeAllViews()
+        val matching = orders.filter { order ->
+            (selected.isEmpty() || selected == order.getString("stage")) &&
+                listOf("code", "name", "customer").any { order.getString(it).orEmpty().contains(query, ignoreCase = true) }
+        }
+        if (matching.isEmpty()) card(list, "Belum ada pesanan")
+        for (order in matching) {
+            val title = "${order.getString("code")} · ${order.getString("name")}"
+            val status = orderStages[order.getString("stage")] ?: "—"
+            val summary = "${order.getString("customer")} · ${order.getLong("quantity")} pcs · $status"
+            card(list, title, summary) { openScreen(DetailPesananActivity::class.java, order.id) }
+        }
+        progressSummary.removeAllViews()
+        for ((stage, label) in orderStages) {
+            card(progressSummary, "$label · ${counts[stage] ?: 0}")
         }
     }
-
-    // Each order card has android:tag = its status (pending / persiapan / pengerjaan / selesai)
-    private fun applyFilter() {
-        for (i in 0 until llItems.childCount) {
-            val item = llItems.getChildAt(i)
-            val status = item.tag as String
-            item.visibility = if (filter == "semua" || filter == status) View.VISIBLE else View.GONE
-        }
-    }
-
-    private fun toast(message: String) =
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 }

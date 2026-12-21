@@ -91,10 +91,12 @@ class TambahTransaksiSheet : BottomSheetDialogFragment() {
             if (amount <= 0L) {
                 toast("Nominal wajib diisi")
             } else {
-                // TODO: save the transaction (database / API): isExpense, amount, category, note
-                val type = if (isExpense) "Uang keluar" else "Uang masuk"
-                toast("$type \u00b7 $category disimpan")
-                dismiss()
+                val button = view.findViewById<Button>(R.id.btnSave)
+                StokDigiRepository(requireContext()).submit(
+                    requireActivity(), "manualTransaction",
+                    mapOf("direction" to if (isExpense) "out" else "in", "category" to category,
+                        "amount" to amount, "note" to etNote.text.toString().trim()), button
+                ) { dismiss() }
             }
         }
 

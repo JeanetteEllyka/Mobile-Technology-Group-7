@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "917748776189",
+    "project_id": "stokdigi-c1082",
+    "storage_bucket": "stokdigi-c1082.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:917748776189:android:390c35c99a5d3238051294",
+        "android_client_info": {
+          "package_name": "com.example.mts_lec_project"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJtY6mOav89ao14UJBPjGq7MgtRuaoIfg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /owners/{ownerId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == ownerId;
+      }
+
+      allow read: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(
+          ['name', 'business', 'email', 'phone', 'channels', 'createdAt', 'updatedAt']
+        );
+
+      match /{collection}/{recordId} {
+        allow read: if isOwner() && collection in [
+          'items', 'orders', 'restocks', 'ledger', 'movements', 'alerts'
+        ];
+      }
+    }
+  }
+}
