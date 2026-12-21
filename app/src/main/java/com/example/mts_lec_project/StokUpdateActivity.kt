@@ -10,6 +10,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import android.content.Intent
 
 class StokUpdateActivity : AppCompatActivity() {
 
@@ -93,6 +94,7 @@ class StokUpdateActivity : AppCompatActivity() {
         // Tambah / Kurangi
         findViewById<Button>(R.id.btnAdd).setOnClickListener {
             stock += amount
+            sendResult(name)
             toast("Stok ditambah $amount $unit")
             etNote.text.clear()
             render()
@@ -102,6 +104,7 @@ class StokUpdateActivity : AppCompatActivity() {
                 toast("Stok tidak cukup")
             } else {
                 stock -= amount
+                sendResult(name)
                 toast("Stok dikurangi $amount $unit")
                 etNote.text.clear()
                 render()
@@ -110,6 +113,15 @@ class StokUpdateActivity : AppCompatActivity() {
         // TODO: save the change (database / API) and add it to "Riwayat Terakhir"
 
         render()
+    }
+
+
+    private fun sendResult(name: String) {
+        val result = Intent().apply {
+            putExtra(EXTRA_NAME, name)
+            putExtra(EXTRA_STOCK, stock)
+        }
+        setResult(RESULT_OK, result)
     }
 
     private fun render() {
