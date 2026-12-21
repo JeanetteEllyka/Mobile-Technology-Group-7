@@ -15,6 +15,8 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 
 class TambahBahanSheet : BottomSheetDialogFragment() {
 
+
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -23,17 +25,13 @@ class TambahBahanSheet : BottomSheetDialogFragment() {
 
     override fun onStart() {
         super.onStart()
-        // Let our own rounded background (bg_sheet) show, open fully, and resize for the keyboard
-        val sheet = dialog?.findViewById<FrameLayout>(
-            com.google.android.material.R.id.design_bottom_sheet
-        )
-        sheet?.setBackgroundColor(Color.TRANSPARENT)
-        sheet?.let {
-            val behavior = BottomSheetBehavior.from(it)
-            behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        val dialog = dialog as? com.google.android.material.bottomsheet.BottomSheetDialog
+        val bottomSheet = dialog?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+        bottomSheet?.let {
+            val behavior = com.google.android.material.bottomsheet.BottomSheetBehavior.from(it)
+            behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
             behavior.skipCollapsed = true
         }
-        dialog?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -59,6 +57,7 @@ class TambahBahanSheet : BottomSheetDialogFragment() {
                     Toast.LENGTH_SHORT
                 ).show()
             } else {
+
                 // TODO: save the new material (database / API) here
                 Toast.makeText(requireContext(), "Bahan \"$name\" disimpan", Toast.LENGTH_SHORT).show()
                 dismiss()
