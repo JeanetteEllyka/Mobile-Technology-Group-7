@@ -66,7 +66,7 @@ class LoginActivity : AppCompatActivity() {
 
     private fun allowEmulatorNetwork(): Boolean {
         val permission = "android.permission.ACCESS_LOCAL_NETWORK"
-        if (!BuildConfig.USE_FIREBASE_EMULATORS || checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
+        if (android.os.Build.VERSION.SDK_INT < 37 || !BuildConfig.USE_FIREBASE_EMULATORS || checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
             return true
         }
         requestPermissions(arrayOf(permission), 1)
