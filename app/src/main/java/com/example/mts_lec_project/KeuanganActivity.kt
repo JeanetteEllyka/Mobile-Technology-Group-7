@@ -2,24 +2,28 @@ package com.example.mts_lec_project
 
 import android.app.DatePickerDialog
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
-import java.util.Calendar
-import java.util.Date
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.text.SimpleDateFormat
+import kotlin.math.roundToInt
 
 class KeuanganActivity : AppCompatActivity() {
     private val repository by lazy { StokDigiRepository(this) }
-    private var month = Calendar.getInstance().get(Calendar.MONTH)
-    private var year = Calendar.getInstance().get(Calendar.YEAR)
+    private val jakarta = ZoneId.of("Asia/Jakarta")
+    private val locale = Locale.forLanguageTag("id-ID")
+    private var period = YearMonth.now(jakarta)
     private var ledger = emptyList<DocumentSnapshot>()
     private lateinit var incomeView: TextView
     private lateinit var expenseView: TextView
@@ -27,8 +31,6 @@ class KeuanganActivity : AppCompatActivity() {
     private lateinit var list: LinearLayout
     private lateinit var monthSummary: TextView
     private lateinit var chart: LinearLayout
-    private lateinit var legacyTransactions: View
-    private val jakarta = java.util.TimeZone.getTimeZone("Asia/Jakarta")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,13 +48,15 @@ class KeuanganActivity : AppCompatActivity() {
         list = findViewById(R.id.llTransactions)
         monthSummary = findViewById(R.id.tvMonthSummary)
         chart = findViewById(R.id.llCashflowBars)
-        legacyTransactions = findViewById(R.id.llLegacyTransactions)
-        legacyTransactions.visibility = View.GONE
         findViewById<View>(R.id.btnMonth).setOnClickListener {
-            DatePickerDialog(this, { _, y, m, _ -> year = y; month = m; render() }, year, month, 1).show()
+            DatePickerDialog(this, { _, year, month, _ ->
+                period = YearMonth.of(year, month + 1)
+                render()
+            }, period.year, period.monthValue - 1, 1).show()
         }
         findViewById<View>(R.id.tvReport).setOnClickListener {
-            startActivity(Intent(this, LaporanLabaRugiActivity::class.java).putExtra("year", year).putExtra("month", month))
+            startActivity(Intent(this, LaporanLabaRugiActivity::class.java)
+                .putExtra("year", period.year).putExtra("month", period.monthValue - 1))
         }
         findViewById<View>(R.id.fabAdd).setOnClickListener { TambahTransaksiSheet().show(supportFragmentManager, "tambah_transaksi") }
         findViewById<View>(R.id.navHome).setOnClickListener { open(MainActivity::class.java) }
@@ -62,50 +66,92 @@ class KeuanganActivity : AppCompatActivity() {
     }
 
     private fun render() {
-        val cal = Calendar.getInstance(jakarta).apply { set(year, month, 1, 0, 0, 0); set(Calendar.MILLISECOND, 0) }
-        val start = cal.time
-        cal.add(Calendar.MONTH, 1)
-        val end = cal.time
-        val rows = ledger.filter { val d = it.getTimestamp("createdAt")?.toDate(); d != null && d >= start && d < end }
-        val income = rows.filter { it.getString("direction") == "in" }.sumOf { (it.getLong("amount") ?: 0L).coerceAtLeast(0) }
-        val expense = rows.filter { it.getString("direction") == "out" }.sumOf { (it.getLong("amount") ?: 0L).coerceAtLeast(0) }
-        incomeView.text = rupiah(income); expenseView.text = rupiah(expense); profitView.text = rupiah(income - expense)
-        val titleDate = Calendar.getInstance(jakarta).apply { set(year, month, 1) }
-        val monthName = SimpleDateFormat("MMMM yyyy", Locale("id", "ID")).apply { timeZone = jakarta }.format(titleDate.time)
-        monthSummary.text = "$monthName · ${rows.size} transaksi"
-        findViewById<TextView>(R.id.btnMonth).text = SimpleDateFormat("MMMM ▾", Locale("id", "ID")).apply { timeZone = jakarta }.format(titleDate.time)
-        renderChart()
+        val byMonth = ledger.mapNotNull { entry ->
+            val direction = entry.getString("direction")
+            val timestamp = entry.getTimestamp("createdAt") ?: return@mapNotNull null
+            if (direction != "in" && direction != "out") return@mapNotNull null
+            YearMonth.from(timestamp.toDate().toInstant().atZone(jakarta)) to entry
+        }.groupBy({ it.first }, { it.second })
+        val rows = byMonth[period].orEmpty()
+        val (income, expense) = totals(rows)
+        incomeView.text = rupiah(income)
+        expenseView.text = rupiah(expense)
+        profitView.text = rupiah(income - expense)
+        monthSummary.text = "${period.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))} · ${rows.size} transaksi"
+        findViewById<TextView>(R.id.btnMonth).text = period.format(DateTimeFormatter.ofPattern("MMMM '▾'", locale))
+        renderChart(byMonth)
+
         list.removeAllViews()
-        rows.sortedByDescending { it.getTimestamp("createdAt")?.seconds ?: 0 }.forEach { doc ->
-            val amount = doc.getLong("amount") ?: 0L
-            list.addView(TextView(this).apply { text = "${doc.getString("category").orEmpty()} · ${doc.getString("note").orEmpty()}     ${rupiah(amount)}"; setPadding(0, 8, 0, 8) })
+        if (rows.isEmpty()) {
+            list.addView(TextView(this).apply { text = "Belum ada transaksi bulan ini." })
+        }
+        rows.sortedByDescending { it.getTimestamp("createdAt") }.forEach { doc ->
+            val isIncome = doc.getString("direction") == "in"
+            val direction = if (isIncome) "Pemasukan" else "Pengeluaran"
+            val category = doc.getString("category").orEmpty()
+            val note = doc.getString("note").orEmpty()
+            val row = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(8), 0, dp(8))
+            }
+            row.addView(TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                text = listOf(direction, category, note).filter { it.isNotBlank() }.joinToString(" · ")
+                setTextColor(ContextCompat.getColor(this@KeuanganActivity, R.color.sd_text))
+            })
+            row.addView(TextView(this).apply {
+                setPadding(dp(8), 0, 0, 0)
+                text = "${if (isIncome) "+" else "−"} ${rupiah(amount(doc))}"
+                setTextColor(Color.parseColor(if (isIncome) "#047857" else "#B91C1C"))
+            })
+            list.addView(row)
         }
     }
 
-    private fun renderChart() {
+    private fun amount(entry: DocumentSnapshot): Long =
+        (entry.getLong("amount") ?: 0L).coerceAtLeast(0)
+
+    private fun totals(entries: List<DocumentSnapshot>): Pair<Long, Long> =
+        entries.partition { it.getString("direction") == "in" }
+            .let { (income, expense) -> income.sumOf(::amount) to expense.sumOf(::amount) }
+
+    private fun renderChart(byMonth: Map<YearMonth, List<DocumentSnapshot>>) {
         chart.removeAllViews()
-        val months = (5 downTo 0).map { offset ->
-            Calendar.getInstance(jakarta).apply { set(year, month, 1); add(Calendar.MONTH, -offset) }
-        }
-        val values = months.map { c ->
-            val begin = c.time
-            val end = Calendar.getInstance(jakarta).apply { time = begin; add(Calendar.MONTH, 1) }.time
-            val matching = ledger.filter { val d = it.getTimestamp("createdAt")?.toDate(); d != null && d >= begin && d < end }
-            Pair(matching.filter { it.getString("direction") == "in" }.sumOf { it.getLong("amount") ?: 0L }, matching.filter { it.getString("direction") == "out" }.sumOf { it.getLong("amount") ?: 0L })
-        }
-        val max = (values.maxOfOrNull { maxOf(it.first, it.second) } ?: 0L).coerceAtLeast(1L)
-        months.forEachIndexed { index, c ->
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
-            val pair = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, (130 * resources.displayMetrics.density).toInt()) }
-            val inHeight = (10 + values[index].first * 110 / max).toInt()
-            val outHeight = (10 + values[index].second * 110 / max).toInt()
-            pair.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams((12 * resources.displayMetrics.density).toInt(), (inHeight * resources.displayMetrics.density).toInt()); setBackgroundResource(R.drawable.bg_bar_main) })
-            pair.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams((12 * resources.displayMetrics.density).toInt(), (outHeight * resources.displayMetrics.density).toInt()).apply { marginStart = (2 * resources.displayMetrics.density).toInt() }; setBackgroundResource(R.drawable.bg_bar_red) })
+        val months = (5 downTo 0).map { period.minusMonths(it.toLong()) }
+        val values = months.map { totals(byMonth[it].orEmpty()) }
+        val max = values.maxOf { maxOf(it.first, it.second) }.coerceAtLeast(1L)
+        val monthLabel = DateTimeFormatter.ofPattern("MMM", locale)
+        months.forEachIndexed { index, month ->
+            val (income, expense) = values[index]
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            }
+            val pair = LinearLayout(this).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(-1, dp(130))
+                contentDescription = "${month.format(monthLabel)} · Pemasukan ${rupiah(income)} · Pengeluaran ${rupiah(expense)}"
+            }
+            pair.addView(chartBar(income, max, R.drawable.bg_bar_green))
+            pair.addView(chartBar(expense, max, R.drawable.bg_bar_red))
             col.addView(pair)
-            col.addView(TextView(this).apply { text = SimpleDateFormat("MMM", Locale("id", "ID")).apply { timeZone = jakarta }.format(c.time); textSize = 10f; setTextColor(androidx.core.content.ContextCompat.getColor(this@KeuanganActivity, if (index == 5) R.color.sd_purple else R.color.sd_muted)) })
+            col.addView(TextView(this).apply {
+                text = month.format(monthLabel)
+                textSize = 10f
+                setTextColor(ContextCompat.getColor(this@KeuanganActivity, if (month == period) R.color.sd_purple else R.color.sd_muted))
+            })
             chart.addView(col)
         }
     }
+
+    private fun chartBar(value: Long, max: Long, background: Int): View = View(this).apply {
+        val height = if (value == 0L) 0 else (dp(120) * (value.toDouble() / max)).roundToInt().coerceAtLeast(1)
+        layoutParams = LinearLayout.LayoutParams(dp(12), height).apply { marginStart = dp(2) }
+        setBackgroundResource(background)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
     private fun open(target: Class<*>) = startActivity(Intent(this, target).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
 }

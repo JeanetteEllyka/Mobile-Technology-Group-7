@@ -62,6 +62,27 @@ async function main() {
   });
   assert.equal(directWrite.status, 403);
 
+  const {id: editedItemId} = await call("saveItem", {
+    name: "Bahan uji edit", unit: "meter", stock: 10, minimum: 0,
+  });
+  const editId = randomUUID();
+  const edit = {
+    itemId: editedItemId, name: "Bahan setelah edit", unit: "meter",
+    stock: 7, expectedStock: 10, minimum: 0,
+  };
+  await call("saveItem", edit, editId);
+  await call("saveItem", edit, editId);
+  await call("saveItem", {...edit, name: "Edit kedaluwarsa", stock: 8}, randomUUID(), 400);
+  const editedItem = await profile.collection("items").doc(editedItemId).get();
+  assert.equal(editedItem.get("stock"), 7);
+  assert.equal(editedItem.get("name"), edit.name);
+  const movements = profile.collection("movements");
+  const correction = await movements.doc(editId).get();
+  assert.equal(correction.get("itemId"), editedItemId);
+  assert.equal(correction.get("change"), -3);
+  assert.equal(correction.get("balance"), 7);
+  assert.equal((await movements.where("itemId", "==", editedItemId).get()).size, 2);
+
   const {id: orderId} = await call("createOrder", {
     name: "Seragam", customer: "Pelanggan", quantity: 2, unitPrice: 100000,
     materialId, materialQuantity: 6, deadline: "2027-01-02", paymentMode: "deposit",
@@ -92,13 +113,21 @@ async function main() {
   assert.equal((await profile.collection("orders").doc(shortOrder).get()).get("stage"), "ready");
   assert.equal((await material.get()).get("stock"), 4);
 
-  for (const restock of [
-    {mode: "Ekspedisi", courier: "Kurir Demo", tracking: "DEMO-1", deposit: 30000},
-    {mode: "Instan", eta: "2027-01-01", deposit: 0},
+  const restockFields = {supplier: "Supplier Demo", itemId: materialId, quantity: 5, unitPrice: 20000};
+  await call("createRestock", {...restockFields, mode: "invalid", deposit: 0}, randomUUID(), 400);
+  await call("createRestock", {
+    ...restockFields, mode: "ekspedisi", courier: "Kurir Demo", tracking: "DEMO-1", deposit: 100001,
+  }, randomUUID(), 400);
+  for (const {label, ...restock} of [
+    {mode: "ekspedisi", label: "Ekspedisi", courier: "Kurir Demo", tracking: "DEMO-1", deposit: 30000},
+    {mode: "kurir_toko", label: "Kurir Toko", eta: "2027-01-01", deposit: 0},
+    {mode: "instan", label: "Instan", eta: "2027-01-01", deposit: 0},
+    {mode: "ambil_sendiri", label: "Ambil Sendiri", eta: "2027-01-01", deposit: 0},
   ]) {
-    const {id: restockId} = await call("createRestock", {
-      supplier: "Supplier Demo", itemId: materialId, quantity: 5, unitPrice: 20000, ...restock,
-    });
+    const {id: restockId} = await call("createRestock", {...restockFields, ...restock});
+    const saved = await profile.collection("restocks").doc(restockId).get();
+    assert.equal(saved.get("mode"), label);
+    assert.equal(saved.get("tracking"), restock.tracking ?? "");
     const before = (await material.get()).get("stock");
     const deposited = (await profile.collection("ledger").where("sourceId", "==", restockId).get()).docs;
     assert.equal(deposited.reduce((sum, entry) => sum + entry.get("amount"), 0), restock.deposit);
@@ -122,7 +151,7 @@ async function main() {
   const entries = (await profile.collection("ledger").get()).docs;
   const signed = entries.reduce((sum, entry) => sum + entry.get("amount") *
     (entry.get("direction") === "in" ? 1 : -1), 0);
-  assert.equal(signed, -20000);
+  assert.equal(signed, -220000);
 
   const alerts = (await profile.collection("alerts").get()).docs;
   assert.equal(alerts.filter(entry => entry.get("type") === "stock").length, 1);

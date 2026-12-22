@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -38,6 +39,7 @@ class TambahBahanSheet : BottomSheetDialogFragment() {
 
     override fun onStart() {
         super.onStart()
+        dialog?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         dialog?.findViewById<FrameLayout>(
             com.google.android.material.R.id.design_bottom_sheet
@@ -82,7 +84,8 @@ class TambahBahanSheet : BottomSheetDialogFragment() {
         val buyPrice = view.findViewById<EditText>(R.id.etBuyPrice)
         val sellPrice = view.findViewById<EditText>(R.id.etSellPrice)
 
-        arguments?.getBundle(ARG_FIELDS)?.let { fields ->
+        val originalFields = arguments?.getBundle(ARG_FIELDS)
+        originalFields?.let { fields ->
             name.setText(fields.getString("name"))
             sku.setText(fields.getString("sku"))
             unit.setText(fields.getString("unit"))
@@ -167,6 +170,7 @@ class TambahBahanSheet : BottomSheetDialogFragment() {
 
             if (id != null) {
                 fields["itemId"] = id
+                fields["expectedStock"] = originalFields?.getLong("stock")
             }
 
             repository.submit(

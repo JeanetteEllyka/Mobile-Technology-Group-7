@@ -115,8 +115,8 @@ async function getData(tx, ref) {
   return snapshot.data();
 }
 
-function updateStock(tx, owner, movementId, ref, item, nextStock, profile, note) {
-  tx.update(ref, {stock: nextStock, updatedAt: stamp()});
+function updateStock(tx, owner, movementId, ref, item, nextStock, profile, note, details = {}) {
+  tx.update(ref, {...details, stock: nextStock, updatedAt: stamp()});
   tx.create(owner.collection("movements").doc(movementId), {
     itemId: ref.id, name: item.name, change: nextStock - item.stock, balance: nextStock,
     unit: item.unit, note, createdAt: stamp(),
@@ -175,8 +175,19 @@ async function operate(tx, owner, profile, op, data) {
         updatedAt: stamp(),
       };
       if (data.itemId) {
-        await getData(tx, ref);
-        tx.update(ref, item);
+        const current = await getData(tx, ref);
+        if (current.archived) throw new HttpsError("failed-precondition", "Item telah diarsipkan.");
+        const nextStock = data.stock == null ? current.stock : amount(data.stock);
+        const expectedStock = data.expectedStock == null ? null : amount(data.expectedStock);
+        if (nextStock !== current.stock && nextStock !== expectedStock) {
+          if (expectedStock !== current.stock) {
+            throw new HttpsError("failed-precondition", "Stok sudah berubah. Buka kembali bahan untuk memperbarui stok.");
+          }
+          updateStock(tx, owner, op, ref, {...item, stock: current.stock}, nextStock, profile,
+            "Penyesuaian stok", item);
+        } else {
+          tx.update(ref, item);
+        }
       } else {
         item.stock = amount(data.stock);
         tx.create(ref, item);
@@ -307,14 +318,20 @@ async function operate(tx, owner, profile, op, data) {
       const itemId = recordId(data.itemId);
       const item = await getData(tx, owner.collection("items").doc(itemId));
       if (item.archived) throw new HttpsError("failed-precondition", "Item telah diarsipkan.");
-      const mode = inputText(data.mode);
-      if (!["Ekspedisi", "Kurir Toko", "Instan", "Ambil Sendiri"].includes(mode)) {
+      const modeKey = inputText(data.mode).toLowerCase().replaceAll("_", " ");
+      const mode = new Map([
+        ["ekspedisi", "Ekspedisi"], ["kurir toko", "Kurir Toko"],
+        ["instan", "Instan"], ["ambil sendiri", "Ambil Sendiri"],
+      ]).get(modeKey);
+      if (!mode) {
         throw new HttpsError("invalid-argument", "Metode pengiriman tidak valid.");
       }
       const quantity = amount(data.quantity, 1);
       const total = amount(quantity * amount(data.unitPrice, 1), 1);
       const deposit = amount(data.deposit);
-      calculation(() => supplierPaymentDelta(total, deposit, 0));
+      if (deposit > total) {
+        throw new HttpsError("invalid-argument", "DP tidak boleh melebihi total pembelian.");
+      }
       const tracked = mode === "Ekspedisi";
       const restock = {
         supplier: inputText(data.supplier), itemId, itemName: item.name, unit: item.unit,
@@ -399,12 +416,15 @@ async function deliver(ref) {
     await ref.update({state: "simulated", updatedAt: stamp()});
     return;
   }
-  const approved = delivery.channel === "whatsapp" ? phone(demoWhatsApp.value()) : email(demoEmail.value());
-  if (!approved || delivery.target.toLowerCase() !== approved.toLowerCase()) {
+  const isWhatsApp = delivery.channel === "whatsapp";
+  const normalizeContact = isWhatsApp ? phone : email;
+  const target = normalizeContact(delivery.target);
+  const approvedContact = isWhatsApp ? demoWhatsApp : demoEmail;
+  const allowed = localLiveSend || target.toLowerCase() === normalizeContact(approvedContact.value()).toLowerCase();
+  if (!target || !allowed) {
     await ref.update({state: "blocked", updatedAt: stamp()});
     return;
   }
-  const isWhatsApp = delivery.channel === "whatsapp";
   const secret = (isWhatsApp ? fonnteToken.value() : brevoKey.value())?.trim();
   const sender = isWhatsApp ? "" : email(brevoSender.value());
   if (localLiveSend && (!secret || secret === "emulator-only" || (!isWhatsApp && !sender))) {
@@ -413,9 +433,9 @@ async function deliver(ref) {
   }
   try {
     const result = isWhatsApp
-      ? await sendWhatsApp({target: delivery.target, message: delivery.message, token: secret})
+      ? await sendWhatsApp({target, message: delivery.message, token: secret})
       : await sendEmail({
-        target: delivery.target, message: delivery.message, subject: delivery.title,
+        target, message: delivery.message, subject: delivery.title,
         apiKey: secret, sender: {email: sender, name: "StokDigi"},
       });
     await ref.update({state: "accepted", providerId: result.id, updatedAt: stamp()});
