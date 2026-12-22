@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.text.HtmlCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.google.firebase.firestore.DocumentSnapshot
 
@@ -67,7 +68,6 @@ class StokActivity : AppCompatActivity() {
         chips.forEach { (key, chip) ->
             chip.setOnClickListener {
                 filter = key
-                updateChips()
                 render()
             }
         }
@@ -113,7 +113,7 @@ class StokActivity : AppCompatActivity() {
             )
         }
 
-        // Listen to Firestore changes
+        render()
         repository.listen("items", this) { documents ->
             records = documents
             render()
@@ -162,24 +162,13 @@ class StokActivity : AppCompatActivity() {
             it.getBoolean("archived") != true
         }
 
-        val filteredRecords = activeRecords.filter { document ->
-            val name = document.getString("name").orEmpty()
-            val stock = document.getLong("stock") ?: 0L
-            val minimum = document.getLong("minimum") ?: 0L
-
-            val status = getStatus(stock, minimum)
-
-            val matchesSearch = name.lowercase().contains(query)
-
-            val matchesFilter = when (filter) {
-                "menipis" -> status == "menipis" || status == "habis"
-                "habis" -> status == "habis"
-                "aman" -> status == "aman"
-                else -> true
-            }
-
-            matchesSearch && matchesFilter
+        val matchingRecords = activeRecords.filter {
+            it.getString("name").orEmpty().lowercase().contains(query)
         }
+        val recordsByStatus = matchingRecords.groupBy {
+            getStatus(it.getLong("stock") ?: 0L, it.getLong("minimum") ?: 0L)
+        }
+        val filteredRecords = if (filter == "semua") matchingRecords else recordsByStatus[filter].orEmpty()
 
         filteredRecords.forEach { document ->
             val name = document.getString("name").orEmpty()
@@ -210,41 +199,31 @@ class StokActivity : AppCompatActivity() {
             llItems.addView(card, params)
         }
 
-        updateSummary(activeRecords)
+        updateSummary(activeRecords.size, matchingRecords.size, recordsByStatus)
         updateChips()
     }
 
     // Update stock count summaries and banner
-    private fun updateSummary(items: List<DocumentSnapshot>) {
-        val total = items.size
-
-        val habis = items.count {
-            val stock = it.getLong("stock") ?: 0L
-            stock <= 0L
-        }
-
-        val menipis = items.count {
-            val stock = it.getLong("stock") ?: 0L
-            val minimum = it.getLong("minimum") ?: 0L
-            stock > 0L && stock <= minimum
-        }
-
-        val aman = items.count {
-            val stock = it.getLong("stock") ?: 0L
-            val minimum = it.getLong("minimum") ?: 0L
-            stock > minimum
-        }
-
+    private fun updateSummary(
+        total: Int,
+        matches: Int,
+        recordsByStatus: Map<String, List<DocumentSnapshot>>
+    ) {
+        val habis = recordsByStatus["habis"].orEmpty().size
+        val menipis = recordsByStatus["menipis"].orEmpty().size
+        val aman = recordsByStatus["aman"].orEmpty().size
         val belowMinimum = habis + menipis
 
-        chips["semua"]?.text = "Semua ($total)"
-        chips["menipis"]?.text = "Menipis ($belowMinimum)"
+        findViewById<TextView>(R.id.tvStockCount).text = "$total jenis bahan · update real-time"
+        chips["semua"]?.text = "Semua ($matches)"
+        chips["menipis"]?.text = "Menipis ($menipis)"
         chips["habis"]?.text = "Habis ($habis)"
         chips["aman"]?.text = "Aman ($aman)"
 
+        findViewById<View>(R.id.stockWarning).isVisible = belowMinimum > 0
         findViewById<TextView>(R.id.tvBanner).text =
             HtmlCompat.fromHtml(
-                "<b>$belowMinimum bahan di bawah batas minimum.</b> " +
+                "<b>$belowMinimum bahan perlu direstock.</b> " +
                     "Segera restock agar produksi tidak terhenti.",
                 HtmlCompat.FROM_HTML_MODE_COMPACT
             )
@@ -275,7 +254,7 @@ class StokActivity : AppCompatActivity() {
 
         when (status) {
             "habis" -> {
-                badgeText = "Habis"
+                badgeText = "H"
                 badgeBackground = R.drawable.bg_soft_red
                 badgeColor = "#DC2626"
                 barBackground = R.drawable.bg_bar_red
@@ -284,16 +263,16 @@ class StokActivity : AppCompatActivity() {
             }
 
             "menipis" -> {
-                badgeText = "Menipis"
+                badgeText = "M"
                 badgeBackground = R.drawable.bg_soft_orange
-                badgeColor = "#D97706"
+                badgeColor = "#854D0E"
                 barBackground = R.drawable.bg_bar_orange
                 avatarBackground = R.drawable.bg_soft_orange
                 avatarColor = "#D97706"
             }
 
             else -> {
-                badgeText = "Aman"
+                badgeText = "A"
                 badgeBackground = R.drawable.bg_soft_green
                 badgeColor = "#059669"
                 barBackground = R.drawable.bg_bar_purple
@@ -444,6 +423,7 @@ class StokActivity : AppCompatActivity() {
 
         val badge = TextView(this).apply {
             text = badgeText
+            contentDescription = status.replaceFirstChar { it.uppercaseChar() }
             textSize = 10f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor(badgeColor))
