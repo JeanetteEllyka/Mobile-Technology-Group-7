@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_sheet"
+    android:focusableInTouchMode="true"
     android:orientation="vertical"
     android:paddingHorizontal="16dp"
     android:paddingTop="10dp"
@@ -54,29 +55,6 @@
                 android:background="@drawable/bg_input"
                 android:hint="cth. Kain Katun 24s"
                 android:inputType="textCapWords"
-                android:maxLines="1"
-                android:paddingHorizontal="16dp"
-                android:textColor="@color/sd_text"
-                android:textColorHint="@color/sd_hint"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="SKU"
-                android:textColor="@color/sd_muted"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/etSku"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/bg_input"
-                android:hint="Kode bahan"
-                android:inputType="textCapCharacters"
                 android:maxLines="1"
                 android:paddingHorizontal="16dp"
                 android:textColor="@color/sd_text"
@@ -153,52 +131,6 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:text="Harga Beli"
-                android:textColor="@color/sd_muted"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/etBuyPrice"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/bg_input"
-                android:hint="0"
-                android:inputType="number"
-                android:maxLines="1"
-                android:paddingHorizontal="16dp"
-                android:textColor="@color/sd_text"
-                android:textColorHint="@color/sd_hint"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="Harga Jual"
-                android:textColor="@color/sd_muted"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/etSellPrice"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/bg_input"
-                android:hint="0"
-                android:inputType="number"
-                android:maxLines="1"
-                android:paddingHorizontal="16dp"
-                android:textColor="@color/sd_text"
-                android:textColorHint="@color/sd_hint"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
                 android:text="Stok Minimum (peringatan)"
                 android:textColor="@color/sd_muted"
                 android:textSize="11sp"
@@ -240,16 +172,107 @@
                 android:textColor="@color/sd_text"
                 android:textColorHint="@color/sd_hint"
                 android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btnMaterialDetails"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:minHeight="48dp"
+                android:gravity="center_vertical"
+                android:background="?attr/selectableItemBackground"
+                android:focusable="true"
+                android:text="Tambah SKU dan harga"
+                android:textColor="@color/sd_purple"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:id="@+id/materialDetails"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="SKU"
+                    android:textColor="@color/sd_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/etSku"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="Kode bahan"
+                    android:inputType="textCapCharacters"
+                    android:maxLines="1"
+                    android:paddingHorizontal="16dp"
+                    android:textColor="@color/sd_text"
+                    android:textColorHint="@color/sd_hint"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="Harga Beli"
+                    android:textColor="@color/sd_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/etBuyPrice"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="0"
+                    android:inputType="number"
+                    android:maxLines="1"
+                    android:paddingHorizontal="16dp"
+                    android:textColor="@color/sd_text"
+                    android:textColorHint="@color/sd_hint"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="Harga Jual"
+                    android:textColor="@color/sd_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/etSellPrice"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="0"
+                    android:inputType="number"
+                    android:maxLines="1"
+                    android:paddingHorizontal="16dp"
+                    android:textColor="@color/sd_text"
+                    android:textColorHint="@color/sd_hint"
+                    android:textSize="13sp" />
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <Button
+    <android.widget.Button
         android:id="@+id/btnSave"
         android:layout_width="match_parent"
         android:layout_height="48dp"
-        android:layout_marginTop="20dp"
+        android:layout_marginTop="8dp"
         android:background="@drawable/bg_button"
         android:backgroundTint="@null"
+        android:gravity="center"
+        android:stateListAnimator="@null"
         android:text="Simpan Bahan"
         android:textAllCaps="false"
         android:textColor="#FFFFFF"

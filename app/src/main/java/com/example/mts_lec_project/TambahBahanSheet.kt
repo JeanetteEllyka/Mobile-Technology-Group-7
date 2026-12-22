@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -39,7 +40,10 @@ class TambahBahanSheet : BottomSheetDialogFragment() {
 
     override fun onStart() {
         super.onStart()
-        dialog?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        dialog?.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+        )
 
         dialog?.findViewById<FrameLayout>(
             com.google.android.material.R.id.design_bottom_sheet
@@ -57,6 +61,7 @@ class TambahBahanSheet : BottomSheetDialogFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         val id = arguments?.getString(ARG_ID)
+        if (savedInstanceState == null) view.requestFocus()
 
         val bottomPadding = view.paddingBottom
 
@@ -83,6 +88,14 @@ class TambahBahanSheet : BottomSheetDialogFragment() {
         val location = view.findViewById<EditText>(R.id.etLocation)
         val buyPrice = view.findViewById<EditText>(R.id.etBuyPrice)
         val sellPrice = view.findViewById<EditText>(R.id.etSellPrice)
+        val details = view.findViewById<View>(R.id.materialDetails)
+        val detailsButton = view.findViewById<TextView>(R.id.btnMaterialDetails)
+        fun showDetails(expanded: Boolean) {
+            details.isVisible = expanded
+            detailsButton.text = if (expanded) "Sembunyikan SKU dan harga" else "Tambah SKU dan harga"
+        }
+        showDetails(savedInstanceState?.getBoolean(STATE_DETAILS_EXPANDED) ?: (id != null))
+        detailsButton.setOnClickListener { showDetails(!details.isVisible) }
 
         val originalFields = arguments?.getBundle(ARG_FIELDS)
         originalFields?.let { fields ->
@@ -135,18 +148,17 @@ class TambahBahanSheet : BottomSheetDialogFragment() {
 
             val st = stock.text.toString().toLongOrNull()
             val mn = minimum.text.toString().toLongOrNull()
-            val bp = buyPrice.text.toString().toLongOrNull()
-            val sp = sellPrice.text.toString().toLongOrNull()
+            val bp = buyPrice.text.toString().trim().ifEmpty { "0" }.toLongOrNull()
+            val sp = sellPrice.text.toString().trim().ifEmpty { "0" }.toLongOrNull()
 
             if (
                 n.isEmpty() ||
-                s.isEmpty() ||
                 u.isEmpty() ||
                 l.isEmpty() ||
-                st == null ||
-                mn == null ||
-                bp == null ||
-                sp == null
+                st == null || st < 0 ||
+                mn == null || mn < 0 ||
+                bp == null || bp < 0 ||
+                sp == null || sp < 0
             ) {
                 Toast.makeText(
                     requireContext(),
@@ -184,10 +196,16 @@ class TambahBahanSheet : BottomSheetDialogFragment() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_DETAILS_EXPANDED, view?.findViewById<View>(R.id.materialDetails)?.isVisible == true)
+    }
+
     companion object {
 
         private const val ARG_ID = "itemId"
         private const val ARG_FIELDS = "fields"
+        private const val STATE_DETAILS_EXPANDED = "detailsExpanded"
 
         fun newInstance(
             id: String,
